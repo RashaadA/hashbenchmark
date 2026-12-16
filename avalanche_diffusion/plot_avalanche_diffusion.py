@@ -1,7 +1,7 @@
 """Plot the four CSV files produced by avalanche_diffusion.cpp.
 
 Run in the directory containing the CSV files:
-    python plot_avalanche_diffusion.py
+    python plot_avalanche_diffusion2.py
 Requires: matplotlib, pandas, numpy.
 """
 
@@ -11,7 +11,7 @@ import pandas as pd
 import matplotlib.pyplot as plt
 
 
-# Load the four experiment CSVs and validate their shared run IDs.
+# Load the four experiment CSVs.
 def load_data():
     runs = pd.read_csv('runs.csv')
     histogram = pd.read_csv('avalanche_histogram.csv')
@@ -22,24 +22,37 @@ def load_data():
 
 # Create comparable avalanche histograms and per-input-bit mean plots for each message length.
 def plot_avalanche(runs, histogram, by_bit, directory):
-    for message_bytes, group in runs.groupby('message_bytes', sort=True):
+    # The experiment labels its pilot runs with the prefix pilot_.
+    runs = runs.assign(pilot=runs.run_id.str.startswith('pilot_'))
+    for (pilot, message_bytes), group in runs.groupby(['pilot', 'message_bytes']):
+        if group.algorithm.duplicated().any():
+            raise ValueError(f'Multiple runs for one algorithm in {message_bytes}-byte group (pilot={pilot})')
+        # Share one symmetric scale across input lengths for each experiment stage.
+        stage_ids = runs.loc[runs.pilot == pilot, 'run_id']
+        percentages = by_bit.loc[by_bit.run_id.isin(stage_ids), 'mean_percent_changed']
+        deviation = (percentages - 50).abs().max()
+        radius = max(0.1, np.ceil(11 * deviation) / 10)
+        stage = 'Pilot' if pilot else 'Main'
+        suffix = '_pilot' if pilot else ''
         fig, axes = plt.subplots(2, 1, figsize=(12, 9), constrained_layout=True)
         for row in group.itertuples(index=False):
-            hist = histogram[histogram.run_id == row.run_id]
-            mean = by_bit[by_bit.run_id == row.run_id]
+            hist = histogram[histogram.run_id == row.run_id].sort_values("distance_bits")
+            mean = by_bit[by_bit.run_id == row.run_id].sort_values("input_bit")
             axes[0].plot(hist.distance_bits, hist.trial_count, label=row.algorithm)
             axes[1].plot(mean.input_bit, mean.mean_percent_changed, label=row.algorithm)
         axes[0].axvline(128, color='black', linestyle='--', linewidth=1, label='128-bit reference')
         axes[0].set(xlabel='Changed output bits (Hamming distance)', ylabel='Number of trials',
-                    title=f'Avalanche histogram — {message_bytes}-byte inputs')
+                    title=f'Avalanche histogram — {stage}, {message_bytes}-byte inputs')
         axes[0].set_xlim(0, 256)
         axes[0].legend()
         axes[1].axhline(50, color='black', linestyle='--', linewidth=1, label='50% reference')
         axes[1].set(xlabel='Input bit position (MSB-first)', ylabel='Mean output bits changed (%)',
-                    title=f'Avalanche by input bit — {message_bytes}-byte inputs')
-        axes[1].set_ylim(0, 100)
+                    title=f'Avalanche by input bit — {stage}, {message_bytes}-byte inputs')
+        axes[1].set_ylim(50 - radius, 50 + radius)
+        axes[1].ticklabel_format(axis="y", useOffset=False)
+        axes[1].grid(axis="y", alpha=0.25)
         axes[1].legend()
-        fig.savefig(directory / f'avalanche_{message_bytes}bytes.png', dpi=180)
+        fig.savefig(directory / f'avalanche_{message_bytes}bytes{suffix}.png', dpi=180)
         plt.close(fig)
 
 
@@ -49,7 +62,7 @@ def plot_diffusion(runs, diffusion, directory):
         subset = diffusion[diffusion.run_id == row.run_id]
         matrix = subset.pivot(index='input_bit', columns='output_bit', values='change_rate')
         fig, ax = plt.subplots(figsize=(13, 6), constrained_layout=True)
-        image = ax.imshow(matrix.to_numpy(), aspect='auto', origin='upper',
+        image = ax.imshow(matrix.to_numpy(), aspect='auto', origin='upper', interpolation='nearest',
                           vmin=0, vmax=1, cmap='coolwarm')
         if row.algorithm == 'Cayley hash':
             for boundary in (64, 128, 192):
