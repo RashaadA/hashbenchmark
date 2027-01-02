@@ -64,9 +64,6 @@ The following library versions are used by the project.
 | OpenSSL | 4.1.1 |
 | C++ language standard | C++20 |
 | Python | Python 3 |
-| NumPy | Not specified |
-| Pandas | Not specified |
-| Matplotlib | Not specified |
 
 OpenSSL provides the implementations of SHA-256 and SHA3-256. BLAKE3 is compiled directly from its C source files. Boost.Multiprecision provides the extended-precision arithmetic required by the Cayley hash implementation.
 
