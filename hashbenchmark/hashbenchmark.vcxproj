@@ -89,7 +89,7 @@
   <!-- Shared external library and project paths -->
   <ItemDefinitionGroup>
     <ClCompile>
-      <AdditionalIncludeDirectories>$(ProjectDir);$(ProjectDir)..\cayley_hash;$(BOOST_ROOT);$(BLAKE3_ROOT)\c;$(OPENSSL_ROOT)\include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>$(ProjectDir);$(ProjectDir)..\cayleyhash;$(BOOST_ROOT);$(BLAKE3_ROOT)\c;$(OPENSSL_ROOT)\include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
     </ClCompile>
     <Link>
       <AdditionalLibraryDirectories>$(OPENSSL_LIB_DIR);%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
